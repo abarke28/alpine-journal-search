@@ -4,10 +4,10 @@ Search the Canadian Alpine Journal and open matching pages in the browser.
 
 ## Quickstart
 
-Use macOS and Python 3 with SQLite FTS5 support. The first run downloads about 1.4 GB of PDFs and takes several minutes to extract and index. Replace `REPO_URL` with the Git clone URL.
+Use macOS and Python 3 with SQLite FTS5 support. The first run downloads about 1.4 GB of PDFs and takes several minutes to extract and index.
 
 ```sh
-git clone REPO_URL alpine-journal-search
+git clone https://github.com/abarke28/alpine-journal-search.git
 cd alpine-journal-search
 python3 -m venv .venv
 source .venv/bin/activate
