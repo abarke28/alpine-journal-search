@@ -1,9 +1,11 @@
 """Extract page-level journal text and page references."""
 import argparse
 from collections import defaultdict
+from functools import cache
 import json
 from pathlib import Path
 import re
+import sys
 from tempfile import NamedTemporaryFile
 import unicodedata
 
@@ -37,6 +39,12 @@ def embedded_lines(page, clip):
 
 
 def recognize(page, clip):
+    if sys.platform == "win32":
+        return recognize_rapidocr(page, clip)
+    return recognize_vision(page, clip)
+
+
+def recognize_vision(page, clip):
     from Foundation import NSData
     from Vision import VNImageRequestHandler, VNRecognizeTextRequest
 
@@ -61,6 +69,35 @@ def recognize(page, clip):
             box = (x * width_points, (1 - y - height) * page.rect.height,
                    (x + width) * width_points, (1 - y) * page.rect.height)
             lines.append((box, candidates[0].string()))
+    return lines
+
+
+@cache
+def rapidocr_engine():
+    from rapidocr import LangRec, ModelType, OCRVersion, RapidOCR
+
+    return RapidOCR(params={
+        # This bundled multilingual model recognizes both English and French.
+        "Rec.lang_type": LangRec.EN,
+        "Rec.model_type": ModelType.SMALL,
+        "Rec.ocr_version": OCRVersion.PPOCRV6,
+    })
+
+
+def recognize_rapidocr(page, clip):
+    pixmap = page.get_pixmap(dpi=210, colorspace=pymupdf.csGRAY, clip=clip)
+    result = rapidocr_engine()(pixmap.tobytes("png"))
+    if result.boxes is None or result.txts is None:
+        return []
+
+    # RapidOCR points are relative to the rendered image, with a top-left origin.
+    region = page.rect if clip is None else clip
+    scale_x, scale_y = region.width / pixmap.width, region.height / pixmap.height
+    lines = []
+    for corners, text in zip(result.boxes, result.txts, strict=True):
+        xs, ys = zip(*corners)
+        box = (min(xs) * scale_x, min(ys) * scale_y, max(xs) * scale_x, max(ys) * scale_y)
+        lines.append((box, text))
     return lines
 
 

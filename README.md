@@ -4,7 +4,9 @@ Search mountaineering journals and open matching pages in the browser. The initi
 
 ## Quickstart
 
-Use macOS and Python 3 with SQLite FTS5 support. The first run downloads about 1.4 GB of PDFs and takes several minutes to extract and index.
+Use macOS or Windows with Python 3 and SQLite FTS5 support. The first run downloads about 1.4 GB of PDFs and takes several minutes to extract and index.
+
+### macOS
 
 ```sh
 git clone https://github.com/abarke28/alpine-journal-search.git
@@ -21,13 +23,26 @@ python scripts/search_journals.py build
 python scripts/serve_journals.py
 ```
 
-Open <http://127.0.0.1:8000>. On later runs, activate the virtual environment and start the server. If port 8000 is in use, run `python scripts/serve_journals.py --port 8765` and open <http://127.0.0.1:8765>.
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/abarke28/alpine-journal-search.git
+cd alpine-journal-search
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe scripts/download_journals.py
+.\.venv\Scripts\python.exe scripts/process_journals.py
+.\.venv\Scripts\python.exe scripts/search_journals.py build
+.\.venv\Scripts\python.exe scripts/serve_journals.py
+```
+
+Open <http://127.0.0.1:8000>. On later runs, repeat only the server command. If port 8000 is in use, add `--port 8765` and open <http://127.0.0.1:8765>.
 
 ## Corpus
 
 The source manifest lists 112 PDFs covering 1907–2024, including combined issues. PDFs are stored in `data/raw/`, and each issue has one UTF-8 JSON Lines file in `data/ocr/`. Both directories are local and ignored by Git.
 
-The processor extracts embedded text and uses macOS Vision OCR on pages without a text layer. Pass issue IDs to reprocess specific issues, for example `python scripts/process_journals.py 1907 1914-15`.
+The processor extracts embedded text first. For pages without a text layer, it uses Apple Vision on macOS and RapidOCR on Windows. RapidOCR uses a bundled multilingual model that supports English and French. Pass issue IDs to reprocess specific issues, for example `python scripts/process_journals.py 1907 1914-15`.
 
 ## Page references
 

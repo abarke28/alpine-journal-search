@@ -1,2 +1,4 @@
 PyMuPDF
 pyobjc-framework-Vision; sys_platform == "darwin"
+rapidocr>=3.10,<4; sys_platform == "win32"
+onnxruntime; sys_platform == "win32"
