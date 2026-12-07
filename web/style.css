@@ -34,6 +34,8 @@ h2 { font-size: 1.08rem; }
 .section-heading p, .reader-bar p { font-size: .88rem; }
 ol { margin: 0; padding: 0; list-style: none; }
 li + li { margin-top: .5rem; }
+.issue-group + .issue-group { margin-top: 1.1rem; }
+.issue-group h3 { margin: 0 0 .4rem; color: var(--muted); font-size: .9rem; }
 .hit { display: block; width: 100%; padding: .8rem .9rem; text-align: left; line-height: 1.5; }
 .hit:hover, .hit[aria-pressed="true"] { background: #edf2e9; border-color: #769181; }
 .hit-title { display: block; font-weight: 680; color: var(--accent); }

@@ -88,7 +88,7 @@ function resultItem(hit, term) {
   const title = document.createElement("span");
   title.className = "hit-title";
   const page = hit.journal_page ? `Page ${hit.journal_page}` : `PDF page ${hit.pdf_page}`;
-  title.textContent = `${hit.journal} · ${hit.issue_label} · ${page}${hit.page_side ? ` · ${hit.page_side} side` : ""}`;
+  title.textContent = `${page}${hit.page_side ? ` · ${hit.page_side} side` : ""}`;
   const snippet = document.createElement("span");
   snippet.className = "hit-snippet";
   for (const part of hit.snippet.replace(/\s+/g, " ").split(/(\[[^\]]+\])/)) {
@@ -104,6 +104,27 @@ function resultItem(hit, term) {
   item.append(button);
   button.addEventListener("click", () => openResult(hit, button, term));
   return item;
+}
+
+function renderResults(results, term) {
+  const groups = new Map();
+  const items = document.createDocumentFragment();
+  for (const hit of results) {
+    const key = `${hit.journal_id}/${hit.issue}`;
+    let pages = groups.get(key);
+    if (!pages) {
+      const group = document.createElement("li");
+      group.className = "issue-group";
+      const heading = document.createElement("h3");
+      heading.textContent = `${hit.journal} · ${hit.issue_label}`;
+      pages = document.createElement("ol");
+      group.append(heading, pages);
+      items.append(group);
+      groups.set(key, pages);
+    }
+    pages.append(resultItem(hit, term));
+  }
+  hits.replaceChildren(items);
 }
 
 form.addEventListener("submit", async (event) => {
@@ -132,7 +153,7 @@ form.addEventListener("submit", async (event) => {
     const { results, error } = await response.json();
     if (!response.ok) throw new Error(error || "Search failed.");
     if (request.signal.aborted) return;
-    hits.replaceChildren(...results.map((hit) => resultItem(hit, term)));
+    renderResults(results, term);
     searchStatus.textContent = results.length === 50 ? "Showing the top 50 matching pages."
       : results.length ? `${results.length} matching ${results.length === 1 ? "page" : "pages"}`
       : "No matching pages.";
