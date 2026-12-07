@@ -38,6 +38,8 @@ py -m venv .venv
 
 Open <http://127.0.0.1:8000>. On later runs, repeat only the server command. If port 8000 is in use, add `--port 8765` and open <http://127.0.0.1:8765>.
 
+To check for and import newer public issues, run `python scripts/update_journals.py` on macOS or `.\.venv\Scripts\python.exe scripts/update_journals.py` in PowerShell. Add `--check` to preview discoveries or `--journal bcmc-newsletter` to update one collection.
+
 ## Journal sources
 
 | Collection | Archive | Download list |
@@ -45,6 +47,6 @@ Open <http://127.0.0.1:8000>. On later runs, repeat only the server command. If 
 | Canadian Alpine Journal, 1907–2024 | [Alpine Club of Canada](https://alpineclubofcanada.ca/CAJ/) | [CAJ](data/sources/caj.tsv) |
 | The B.C. Mountaineer, 1976–2019 | [BCMC journal archive](https://bcmc.ca/publications/the-bc-mountaineer) | [B.C. Mountaineer](data/sources/bcmc.tsv) |
 | BCMC Newsletter, selected issues from 1923–2026 | [BCMC newsletter archive](https://bcmc.ca/publications/newsletter) | [BCMC Newsletter](data/sources/bcmc-newsletter.tsv) |
-| Varsity Outdoor Club Journal, volumes 1–60 and 62–63 | [VOC journal archive](https://www.ubc-voc.com/members/vocj) | [VOC](data/sources/voc.tsv) |
+| Varsity Outdoor Club Journal, volumes 1–60 and 62–68 | [VOC journal archive](https://www.ubc-voc.com/members/vocj) | [VOC](data/sources/voc.tsv) |
 
 VOC asks readers to refrain from distributing its journals. [VOC archive notice](https://www.ubc-voc.com/members/vocj)

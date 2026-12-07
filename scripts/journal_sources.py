@@ -23,8 +23,12 @@ def journals(data=DATA):
     return result
 
 
+def manifest_path(journal, data=DATA):
+    return data / "sources" / f"{journal}.tsv"
+
+
 def sources(journal, data=DATA):
-    return tsv_rows(data / "sources" / f"{journal}.tsv")
+    return tsv_rows(manifest_path(journal, data))
 
 
 def corpus_dir(kind, journal, data=DATA):

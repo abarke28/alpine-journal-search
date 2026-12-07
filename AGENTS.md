@@ -14,6 +14,8 @@ python scripts/process_journals.py --journal bcmc
 python scripts/search_journals.py build
 ```
 
+`scripts/update_journals.py` checks forward from the newest issue in each manifest. BCMC uses the latest newsletter year and any newer years exposed by the club archive. VOC checks its listing and successive numbered PDFs. CAJ checks only newer official annual issue pages with publicly linked PDFs. The updater records an issue after its PDF and JSONL are ready, then rebuilds the index once. Use `--check` for discovery without writes.
+
 ## Index and page references
 
 - Rebuild `data/journals.sqlite3` after editing the manifests or extracted text. SQLite FTS5 indexes page text in `page_search`. The `journals`, `issues`, and `pages` tables hold collection metadata and page text.
