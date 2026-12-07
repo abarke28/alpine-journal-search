@@ -1,7 +1,6 @@
 """Extract page-level journal text and page references."""
 import argparse
 from collections import defaultdict
-import csv
 import json
 from pathlib import Path
 import re
@@ -10,8 +9,7 @@ import unicodedata
 
 import pymupdf
 
-ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data"
+from journal_sources import DEFAULT_JOURNAL, corpus_dir, issue_metadata, journals, sources
 FOLIO = re.compile(r"[1-9][0-9]{0,3}")
 ROMAN_VALUES = (("x", 10), ("ix", 9), ("v", 5), ("iv", 4), ("i", 1))
 JOURNAL = re.compile(r"\b(?:alpine journal|journal alpin|caj)\b", re.I)
@@ -121,7 +119,7 @@ def assign_folios(pages, candidates):
             page["journal_page_source"] = "printed" if index in detected_pages else "inferred"
 
 
-def process(pdf, source_url):
+def process(pdf, source_url, journal=DEFAULT_JOURNAL):
     pages = []
     candidates = []
     with pymupdf.open(pdf) as document:
@@ -141,6 +139,7 @@ def process(pdf, source_url):
                     method = "ocr" if text else "none"
                 candidates.append(folio_candidates(lines, page.rect.height))
                 record = {
+                    "journal_id": journal,
                     "issue": pdf.stem,
                     "pdf_page": page.number + 1,
                     "pdf_label": (page.get_label() or None) if has_pdf_labels else None,
@@ -170,26 +169,28 @@ def write_pages(output, pages):
 
 
 def main():
+    catalog = journals()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("issues", nargs="*", help="Process only these issue IDs")
+    parser.add_argument("--journal", choices=catalog, help="Process only this journal")
     args = parser.parse_args()
 
-    with (DATA / "sources.tsv").open(encoding="utf-8", newline="") as stream:
-        sources = {row["issue"]: row["source_url"] for row in csv.DictReader(stream, delimiter="\t")}
-    output = DATA / "ocr"
-    output.mkdir(exist_ok=True)
-    pdfs = sorted((DATA / "raw").glob("*.pdf"))
-    missing = set(args.issues) - {pdf.stem for pdf in pdfs}
-    if missing or not pdfs:
-        parser.error("Missing PDFs: " + (", ".join(sorted(missing)) or "data/raw is empty"))
-
-    for pdf in pdfs:
-        if args.issues and pdf.stem not in args.issues:
+    journal_ids = [args.journal] if args.journal else [DEFAULT_JOURNAL] if args.issues else catalog
+    for journal in journal_ids:
+        entries = {issue_metadata(row, journal)[0]: row["source_url"] for row in sources(journal)}
+        if not entries and not args.issues:
             continue
-        pages = process(pdf, sources.get(pdf.stem))
-        write_pages(output / f"{pdf.stem}.jsonl", pages)
-        labeled = sum(page["journal_page"] is not None for page in pages)
-        print(f"{pdf.stem}: {len(pages)} pages, {labeled} with journal page labels", flush=True)
+        raw = corpus_dir("raw", journal)
+        output = corpus_dir("ocr", journal)
+        output.mkdir(parents=True, exist_ok=True)
+        for issue in args.issues or entries:
+            pdf = raw / f"{issue}.pdf"
+            if issue not in entries or not pdf.is_file():
+                parser.error(f"Missing source or PDF for {journal}/{issue}")
+            pages = process(pdf, entries[issue], journal)
+            write_pages(output / f"{issue}.jsonl", pages)
+            labeled = sum(page["journal_page"] is not None for page in pages)
+            print(f"{journal}/{issue}: {len(pages)} pages, {labeled} with journal page labels", flush=True)
 
 
 if __name__ == "__main__":

@@ -1,11 +1,10 @@
-"""Download the Canadian Alpine Journal PDFs listed in data/sources.tsv."""
-import csv
-from pathlib import Path
+"""Download the PDFs listed in the journal source manifests."""
+import argparse
 import shutil
 from tempfile import NamedTemporaryFile
 from urllib.request import Request, urlopen
 
-DATA = Path(__file__).resolve().parents[1] / "data"
+from journal_sources import corpus_dir, issue_metadata, journals, sources
 
 
 def download(url, destination):
@@ -26,20 +25,26 @@ def download(url, destination):
 
 
 def main():
-    raw = DATA / "raw"
-    raw.mkdir(exist_ok=True)
+    catalog = journals()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--journal", choices=catalog, help="Download only this journal")
+    args = parser.parse_args()
+
     failures = []
-    with (DATA / "sources.tsv").open(encoding="utf-8", newline="") as stream:
-        for row in csv.DictReader(stream, delimiter="\t"):
-            destination = raw / f'{row["issue"]}.pdf'
+    for journal in [args.journal] if args.journal else catalog:
+        raw = corpus_dir("raw", journal)
+        raw.mkdir(parents=True, exist_ok=True)
+        for row in sources(journal):
+            issue, _, _, _ = issue_metadata(row, journal)
+            destination = raw / f"{issue}.pdf"
             if destination.exists():
                 continue
             try:
                 download(row["source_url"], destination)
-                print(destination.name, flush=True)
+                print(f"{journal}/{destination.name}", flush=True)
             except (OSError, ValueError) as error:
-                failures.append(destination.name)
-                print(f"{destination.name}: {error}", flush=True)
+                failures.append(destination)
+                print(f"{journal}/{destination.name}: {error}", flush=True)
     return bool(failures)
 
 

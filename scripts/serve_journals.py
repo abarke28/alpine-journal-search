@@ -5,14 +5,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
 import re
+import sqlite3
 from urllib.parse import parse_qs, urlsplit
 
-from search_journals import DATA, DATABASE, search
+from journal_sources import DATA, DEFAULT_JOURNAL, IDENTIFIER, corpus_dir
+from search_journals import journal_options, search
 
 WEB = DATA.parent / "web"
 ASSETS = {"/": "index.html", "/style.css": "style.css", "/app.js": "app.js",
           "/pdf-highlights.js": "pdf-highlights.js"}
-PDF = re.compile(r"/pdf/([0-9]{4}(?:-[0-9]{2})?)\.pdf")
+PDF = re.compile(rf"/pdf/(?:(?P<journal>{IDENTIFIER})/)?(?P<issue>{IDENTIFIER})\.pdf")
 BYTE_RANGE = re.compile(r"bytes=([0-9]*)-([0-9]*)")
 
 
@@ -30,8 +32,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_bytes(path.read_bytes(), mimetypes.guess_type(path.name)[0] + "; charset=utf-8")
         elif url.path == "/api/search":
             self.search_results(parse_qs(url.query))
+        elif url.path == "/api/journals":
+            self.send_json({"journals": journal_options()})
         elif match := PDF.fullmatch(url.path):
-            self.send_pdf(match[1])
+            self.send_pdf(match["journal"] or DEFAULT_JOURNAL, match["issue"])
         else:
             self.send_error(HTTPStatus.NOT_FOUND)
 
@@ -46,22 +50,23 @@ class Handler(BaseHTTPRequestHandler):
     def search_results(self, params):
         query = params.get("q", [""])[0]
         issue = params.get("issue", [""])[0] or None
+        journal = params.get("journal", [""])[0] or None
         try:
             if len(query) > 300:
                 raise ValueError("Use 300 characters or fewer.")
-            hits = search(query, issue=issue, limit=50)
+            hits = search(query, journal=journal, issue=issue, limit=50)
             for hit in hits:
-                hit["pdf_url"] = f"/pdf/{hit['issue']}.pdf"
-            payload = {"results": hits}
-            status = HTTPStatus.OK
+                hit["pdf_url"] = f"/pdf/{hit['journal_id']}/{hit['issue']}.pdf"
+            self.send_json({"results": hits})
         except ValueError as error:
-            payload = {"error": str(error)}
-            status = HTTPStatus.BAD_REQUEST
+            self.send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
+
+    def send_json(self, payload, status=HTTPStatus.OK):
         self.send_bytes(json.dumps(payload).encode(), "application/json", status)
 
-    def send_pdf(self, issue):
+    def send_pdf(self, journal, issue):
         try:
-            stream = (DATA / "raw" / f"{issue}.pdf").open("rb")
+            stream = (corpus_dir("raw", journal) / f"{issue}.pdf").open("rb")
         except FileNotFoundError:
             self.send_error(HTTPStatus.NOT_FOUND)
             return
@@ -111,8 +116,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
-    if not DATABASE.is_file():
-        parser.error("Run python3 scripts/search_journals.py build first.")
+    try:
+        journal_options()
+    except (sqlite3.Error, ValueError):
+        parser.error("Run python3 scripts/search_journals.py build first to create the journal index.")
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         print(f"Journal search running at http://127.0.0.1:{server.server_port}", flush=True)
         try:

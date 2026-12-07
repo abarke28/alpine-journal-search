@@ -3,6 +3,7 @@ import { highlightMatches } from "./pdf-highlights.js";
 const $ = (selector) => document.querySelector(selector);
 const form = $("#search-form");
 const query = $("#query");
+const journal = $("#journal");
 const hits = $("#hits");
 const searchStatus = $("#search-status");
 const reader = $("#reader");
@@ -26,6 +27,22 @@ let zoom = 1;
 let renderVersion = 0;
 let readerVersion = 0;
 
+async function loadJournals() {
+  try {
+    const response = await fetch("/api/journals");
+    if (!response.ok) throw new Error("Journal list unavailable.");
+    const { journals } = await response.json();
+    for (const entry of journals) {
+      const label = entry.issue_count ? entry.name : `${entry.name} (no issues yet)`;
+      journal.add(new Option(label, entry.id));
+    }
+  } catch {
+    searchStatus.textContent = "Journal filters are unavailable. You can still search all journals.";
+  }
+}
+
+loadJournals();
+
 function loadPdfLibrary() {
   const base = "https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.149";
   pdfLibrary ??= import(`${base}/build/pdf.min.mjs`).then((library) => {
@@ -47,7 +64,7 @@ function resultItem(hit, term) {
   const title = document.createElement("span");
   title.className = "hit-title";
   const page = hit.journal_page ? `Page ${hit.journal_page}` : `PDF page ${hit.pdf_page}`;
-  title.textContent = `${hit.issue} · ${page}${hit.page_side ? ` · ${hit.page_side} side` : ""}`;
+  title.textContent = `${hit.journal} · ${hit.issue_label} · ${page}${hit.page_side ? ` · ${hit.page_side} side` : ""}`;
   const snippet = document.createElement("span");
   snippet.className = "hit-snippet";
   for (const part of hit.snippet.replace(/\s+/g, " ").split(/(\[[^\]]+\])/)) {
@@ -78,7 +95,7 @@ form.addEventListener("submit", async (event) => {
   searchStatus.textContent = "Searching…";
   hits.replaceChildren();
   try {
-    const params = new URLSearchParams({ q: term, issue: $("#issue").value.trim() });
+    const params = new URLSearchParams({ q: term, journal: journal.value, issue: $("#issue").value.trim() });
     const response = await fetch(`/api/search?${params}`, { signal: request.signal });
     const { results, error } = await response.json();
     if (!response.ok) throw new Error(error || "Search failed.");
@@ -177,7 +194,7 @@ async function openResult(hit, button, term) {
   activeQuery = term;
   pageNumber = hit.pdf_page;
   zoom = 1;
-  readerTitle.textContent = `Journal · ${hit.issue}`;
+  readerTitle.textContent = `${hit.journal} · ${hit.issue_label}`;
   locationLabel.textContent = "";
   openPdf.href = `${hit.pdf_url}#page=${pageNumber}`;
   openPdf.hidden = false;

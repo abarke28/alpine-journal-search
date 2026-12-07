@@ -1,6 +1,6 @@
-# Canadian Alpine Journal Search
+# Alpine Journal Search
 
-Search the Canadian Alpine Journal and open matching pages in the browser.
+Search mountaineering journals and open matching pages in the browser. The initial corpus is the Canadian Alpine Journal, with a source manifest ready for British Columbia Mountaineering Club issues.
 
 ## Quickstart
 
@@ -47,7 +47,20 @@ python3 scripts/search_journals.py search 'Robson glacier' --json
 
 Separate keywords must all match. Use double quotes inside the query for a phrase. Results are ranked by BM25 and include a snippet and a PDF link. Add `--json` for structured results.
 
-The generated `data/journals.sqlite3` file is ignored by Git. Rebuild it after changing the OCR files or source manifest. The `issues` and `pages` tables hold the metadata and text, and `page_search` indexes the text. The issue ID, PDF page number, and spread side together form a durable page key across rebuilds.
+The generated `data/journals.sqlite3` file is ignored by Git. Rebuild it after changing the OCR files or source manifests. The `journals`, `issues`, and `pages` tables hold the metadata and text, and `page_search` indexes the text. The journal ID, issue ID, PDF page number, and spread side together form a durable page key across rebuilds.
+
+## Add BCMC issues
+
+Add one row per PDF to [`data/sources/bcmc.tsv`](data/sources/bcmc.tsv). Use a stable issue ID such as `2024-03` or `vol-12-no-2` and fill in a display label and year fields where known. IDs use lowercase letters, digits, and hyphens. The downloader saves each PDF in `data/raw/bcmc/` under its issue ID, and extraction writes to `data/ocr/bcmc/`.
+
+```sh
+python scripts/download_journals.py --journal bcmc
+python scripts/process_journals.py --journal bcmc
+python scripts/search_journals.py build
+python scripts/search_journals.py search 'glacier' --journal bcmc
+```
+
+The browser can search all journals or filter to one collection. To add another collection, add its ID and name to [`data/journals.tsv`](data/journals.tsv) and create a matching manifest under `data/sources/`.
 
 ## Browser reader
 

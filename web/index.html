@@ -3,20 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Canadian Alpine Journal Search</title>
+  <title>Alpine Journal Search</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <header class="masthead">
-    <h1>Canadian Alpine Journal</h1>
-    <p>Browse the archive by keyword or phrase.</p>
+    <h1>Alpine Journal Search</h1>
+    <p>Search mountaineering journals by keyword or phrase.</p>
     <form id="search-form" role="search">
       <label for="query" class="sr-only">Search journals</label>
       <input id="query" name="q" type="search" placeholder='Mountain, route, or "exact phrase"' required maxlength="300">
+      <label for="journal" class="sr-only">Filter by journal</label>
+      <select id="journal" name="journal">
+        <option value="">All journals</option>
+      </select>
       <label for="issue" class="sr-only">Filter by issue</label>
-      <input id="issue" name="issue" type="text" placeholder="Issue (optional)" maxlength="7" pattern="[0-9]{4}(-[0-9]{2})?">
+      <input id="issue" name="issue" type="text" placeholder="Issue (optional)">
       <button class="primary" type="submit">Search</button>
     </form>
   </header>
