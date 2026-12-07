@@ -5,6 +5,7 @@ Search mountaineering journals and open matching pages in the browser. The corpu
 ## Quickstart
 
 Use macOS or Windows with Python 3 and SQLite FTS5 support. The first run downloads several gigabytes of PDFs, then extracts the text and builds the index.
+The downloader shows progress by journal and resumes by counting PDFs that are already on disk.
 
 ### macOS
 
@@ -42,7 +43,7 @@ Open <http://127.0.0.1:8000>. On later runs, repeat only the server command. If 
 
 | Collection | Source manifest |
 | --- | --- |
-| Canadian Alpine Journal, 1907–2024 | [Manifest](data/sources.tsv) |
+| Canadian Alpine Journal, 1907–2024 | [Manifest](data/sources/caj.tsv) |
 | The B.C. Mountaineer, 1976–2019 | [Manifest](data/sources/bcmc.tsv) · [Club archive](https://bcmc.ca/publications/the-bc-mountaineer) |
 | BCMC Newsletter, 1923–2026 archive holdings | [Manifest](data/sources/bcmc-newsletter.tsv) · [Club archive](https://bcmc.ca/publications/newsletter) |
 | Varsity Outdoor Club Journal, volumes 1–60 and 62–63 | [Manifest](data/sources/voc.tsv) · [Club archive](https://www.ubc-voc.com/members/vocj) |
@@ -84,7 +85,7 @@ python scripts/search_journals.py build
 python scripts/search_journals.py search 'glacier' --journal bcmc
 ```
 
-The browser can search all journals or filter to one collection. To add another collection, add its ID and name to [`data/journals.tsv`](data/journals.tsv) and create a matching manifest under `data/sources/`.
+The browser can search all journals or filter to one collection. [`data/journals.tsv`](data/journals.tsv) lists the collections. Every collection uses a manifest at `data/sources/<journal-id>.tsv`. To add another collection, register its ID and name and create its manifest.
 
 ## Browser reader
 

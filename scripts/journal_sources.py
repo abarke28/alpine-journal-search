@@ -24,8 +24,7 @@ def journals(data=DATA):
 
 
 def sources(journal, data=DATA):
-    path = data / "sources.tsv" if journal == DEFAULT_JOURNAL else data / "sources" / f"{journal}.tsv"
-    return tsv_rows(path)
+    return tsv_rows(data / "sources" / f"{journal}.tsv")
 
 
 def corpus_dir(kind, journal, data=DATA):

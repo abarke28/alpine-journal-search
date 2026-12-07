@@ -1,8 +1,12 @@
 """Download the PDFs listed in the journal source manifests."""
 import argparse
+from pathlib import Path
 import shutil
+import sys
 from tempfile import NamedTemporaryFile
 from urllib.request import Request, urlopen
+
+from tqdm import tqdm
 
 from journal_sources import corpus_dir, issue_metadata, journals, sources
 
@@ -34,17 +38,19 @@ def main():
     for journal in [args.journal] if args.journal else catalog:
         raw = corpus_dir("raw", journal)
         raw.mkdir(parents=True, exist_ok=True)
-        for row in sources(journal):
-            issue, _, _, _ = issue_metadata(row, journal)
-            destination = raw / f"{issue}.pdf"
-            if destination.exists():
-                continue
-            try:
-                download(row["source_url"], destination)
-                print(f"{journal}/{destination.name}", flush=True)
-            except (OSError, ValueError) as error:
-                failures.append(destination)
-                print(f"{journal}/{destination.name}: {error}", flush=True)
+        entries = sources(journal)
+        with tqdm(total=len(entries), desc=catalog[journal], unit="issue", dynamic_ncols=True) as progress:
+            for row in entries:
+                issue, _, _, _ = issue_metadata(row, journal)
+                destination = raw / f"{issue}.pdf"
+                if not destination.exists():
+                    try:
+                        download(row["source_url"], destination)
+                    except (OSError, ValueError) as error:
+                        failures.append(destination)
+                        tqdm.write(f"{journal}/{destination.name}: {error}", file=sys.stderr)
+                        continue
+                progress.update()
     return bool(failures)
 
 
