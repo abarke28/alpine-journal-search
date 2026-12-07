@@ -1,10 +1,10 @@
 # Alpine Journal Search
 
-Search mountaineering journals and open matching pages in the browser. The initial corpus is the Canadian Alpine Journal, with a source manifest ready for British Columbia Mountaineering Club issues.
+Search mountaineering journals and open matching pages in the browser. The corpus includes the Canadian Alpine Journal, The B.C. Mountaineer, the BCMC Newsletter archive, and the Varsity Outdoor Club Journal.
 
 ## Quickstart
 
-Use macOS or Windows with Python 3 and SQLite FTS5 support. The first run downloads about 1.4 GB of PDFs and takes several minutes to extract and index.
+Use macOS or Windows with Python 3 and SQLite FTS5 support. The first run downloads several gigabytes of PDFs, then extracts the text and builds the index.
 
 ### macOS
 
@@ -40,7 +40,16 @@ Open <http://127.0.0.1:8000>. On later runs, repeat only the server command. If 
 
 ## Corpus
 
-The source manifest lists 112 PDFs covering 1907–2024, including combined issues. PDFs are stored in `data/raw/`, and each issue has one UTF-8 JSON Lines file in `data/ocr/`. Both directories are local and ignored by Git.
+| Collection | Source manifest |
+| --- | --- |
+| Canadian Alpine Journal, 1907–2024 | [Manifest](data/sources.tsv) |
+| The B.C. Mountaineer, 1976–2019 | [Manifest](data/sources/bcmc.tsv) · [Club archive](https://bcmc.ca/publications/the-bc-mountaineer) |
+| BCMC Newsletter, 1923–2026 archive holdings | [Manifest](data/sources/bcmc-newsletter.tsv) · [Club archive](https://bcmc.ca/publications/newsletter) |
+| Varsity Outdoor Club Journal, volumes 1–60 and 62–63 | [Manifest](data/sources/voc.tsv) · [Club archive](https://www.ubc-voc.com/members/vocj) |
+
+PDFs are stored in `data/raw/`, and each issue has one UTF-8 JSON Lines file in `data/ocr/`. Both directories are local and ignored by Git. The VOC manifest indexes individual issues. The club's combined volume bundle and printed index are supplemental references. VOC asks readers to refrain from distributing its journals. [VOC archive notice](https://www.ubc-voc.com/members/vocj)
+
+The BCMC newsletter manifest excludes two archive entries with broken PDF links. [March 2003 listing](https://bcmc.ca/publications/newsletter/2003/bcmc-newsletter-march-2003) · [December 2014 archive](https://bcmc.ca/publications/newsletter/2014)
 
 The processor extracts embedded text first. For pages without a text layer, it uses Apple Vision on macOS and RapidOCR on Windows. RapidOCR uses a bundled multilingual model that supports English and French. Pass issue IDs to reprocess specific issues, for example `python scripts/process_journals.py 1907 1914-15`.
 

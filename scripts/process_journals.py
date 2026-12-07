@@ -14,7 +14,8 @@ import pymupdf
 from journal_sources import DEFAULT_JOURNAL, corpus_dir, issue_metadata, journals, sources
 FOLIO = re.compile(r"[1-9][0-9]{0,3}")
 ROMAN_VALUES = (("x", 10), ("ix", 9), ("v", 5), ("iv", 4), ("i", 1))
-JOURNAL = re.compile(r"\b(?:alpine journal|journal alpin|caj)\b", re.I)
+JOURNAL = re.compile(r"\b(?:alpine journal|journal alpin|caj|varsity outdoor club journal|voc journal|vocj)\b", re.I)
+DECORATED_FOLIO = re.compile(r"(?:[xX]\s*([1-9][0-9]{0,3})\s*[xX]|-\s*([1-9][0-9]{0,3})\s*-)")
 
 
 def roman(number):
@@ -30,6 +31,16 @@ ROMAN_FOLIOS = {roman(number): number for number in range(1, 40)}
 
 def normalized(text):
     return unicodedata.normalize("NFC", text.replace("\u00ad", "")).strip()
+
+
+def needs_ocr(text):
+    if not text:
+        return True
+    letters = sum(character.isalpha() for character in text)
+    extended = sum("\u0100" <= character <= "\u024f" for character in text)
+    invalid = sum(character == "\ufffd" or "\ue000" <= character <= "\uf8ff" for character in text)
+    # Some PDFs map normal Latin letters to unrelated extended or private glyphs.
+    return (extended >= 20 and extended > letters * 0.2) or (invalid >= 12 and invalid > letters * 0.02)
 
 
 def embedded_lines(page, clip):
@@ -101,13 +112,9 @@ def recognize_rapidocr(page, clip):
     return lines
 
 
-def is_spread(rect):
-    return rect.width > 1.55 * rect.height
-
-
-def page_regions(page, spread_edition):
+def page_regions(page, spread_ratio):
     rect = page.rect
-    if not spread_edition or not is_spread(rect):
+    if spread_ratio is None or rect.width <= spread_ratio * rect.height:
         return [(None, None)]
     middle = (rect.x0 + rect.x1) / 2
     return [
@@ -116,20 +123,48 @@ def page_regions(page, spread_edition):
     ]
 
 
-def folio_candidates(lines, height):
+def folio_candidates(lines, height, margin=0.10):
     candidates = set()
     for (_, top, _, bottom), line in lines:
-        if top > height * 0.10 and bottom < height * 0.90:
+        if top > height * margin and bottom < height * (1 - margin):
             continue
-        tokens = [line]
+        line = line.replace("\x03", " ").strip()
+        tokens = [line.rstrip(".")]
         if JOURNAL.search(line):
             tokens.extend((line.split()[0], line.split()[-1]))
+        elif decorated := DECORATED_FOLIO.fullmatch(line):
+            tokens.append(decorated[1] or decorated[2])
         for token in tokens:
             if FOLIO.fullmatch(token) and int(token) < 1800:
                 candidates.add(("decimal", int(token)))
             elif token.lower() in ROMAN_FOLIOS:
                 candidates.add(("roman", ROMAN_FOLIOS[token.lower()]))
     return candidates
+
+
+def spread_ratio(document):
+    rectangles = [page.rect for page in document]
+    if sum(rect.width > 1.55 * rect.height for rect in rectangles) > len(rectangles) / 2:
+        return 1.55
+    wide = [index for index, rect in enumerate(rectangles) if rect.width > 1.2 * rect.height]
+    if len(wide) <= len(rectangles) / 2:
+        return None
+
+    # Some editions use narrow book pages. Check for matching single-page
+    # dimensions or repeated consecutive folios on opposite sides of a spread.
+    exemplar = rectangles[wide[len(wide) // 2]]
+    if any(abs(rect.width * 2 - exemplar.width) < 3 and abs(rect.height - exemplar.height) < 3
+           for rect in rectangles):
+        return 1.2
+    matches = 0
+    step = max(1, len(wide) // 14)
+    for index in wide[::step]:
+        page = document[index]
+        left, right = (folio_candidates(embedded_lines(page, clip), page.rect.height)
+                       for _, clip in page_regions(page, 1.2))
+        if any(style == "decimal" and (style, number + 1) in right for style, number in left):
+            matches += 1
+    return 1.2 if matches >= 3 else None
 
 
 def assign_folios(pages, candidates):
@@ -163,18 +198,19 @@ def process(pdf, source_url, journal=DEFAULT_JOURNAL):
         if document.is_encrypted or not len(document):
             raise ValueError("PDF is locked or empty")
         has_pdf_labels = bool(document.get_page_labels())
-        spread_edition = sum(is_spread(page.rect) for page in document) > len(document) / 2
+        split_ratio = spread_ratio(document)
         for page in document:
-            for side, clip in page_regions(page, spread_edition):
+            for side, clip in page_regions(page, split_ratio):
                 text = normalized(page.get_text(sort=True, clip=clip))
                 method = "embedded"
-                if text:
-                    lines = embedded_lines(page, clip)
-                else:
+                if needs_ocr(text):
                     lines = recognize(page, clip)
                     text = normalized("\n".join(line for _, line in lines))
                     method = "ocr" if text else "none"
-                candidates.append(folio_candidates(lines, page.rect.height))
+                else:
+                    lines = embedded_lines(page, clip)
+                margin = 0.14 if journal == "voc" else 0.10
+                candidates.append(folio_candidates(lines, page.rect.height, margin))
                 record = {
                     "journal_id": journal,
                     "issue": pdf.stem,
