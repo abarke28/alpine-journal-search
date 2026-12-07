@@ -4,7 +4,7 @@
 
 - `data/journals.tsv` registers collections. Each collection uses `data/sources/<journal-id>.tsv`.
 - Add one row per issue PDF. Use a stable issue ID made of lowercase letters, digits, and hyphens. Include a display label and publication years where known.
-- Downloads, extracted JSONL, and the SQLite index are generated locally and ignored by Git. CAJ uses `data/raw/` and `data/ocr/`. Other collections use journal ID subdirectories under those paths.
+- Downloads, extracted JSONL, and the SQLite index are generated locally and ignored by Git. All PDFs live under `data/raw/<journal-id>/`. CAJ JSONL lives directly in `data/ocr/`, and other collections use journal ID subdirectories. For an existing corpus, move the CAJ PDFs from the top level of `data/raw/` to `data/raw/caj/` before running the downloader or server.
 - Download and process one collection with `--journal`. The processor accepts issue IDs for targeted reprocessing. It prefers embedded text, then uses Apple Vision on macOS or RapidOCR on Windows. RapidOCR uses a bundled multilingual model covering English and French.
 - Index individual VOC issues. Keep the club's combined volume bundle and printed index as supplemental references. The BCMC newsletter manifest omits the broken March 2003 and December 2014 downloads. [March 2003 listing](https://bcmc.ca/publications/newsletter/2003/bcmc-newsletter-march-2003) · [December 2014 archive](https://bcmc.ca/publications/newsletter/2014)
 

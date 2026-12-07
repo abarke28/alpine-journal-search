@@ -33,7 +33,7 @@ def sources(journal, data=DATA):
 
 def corpus_dir(kind, journal, data=DATA):
     directory = data / kind
-    return directory if journal == DEFAULT_JOURNAL else directory / journal
+    return directory if kind == "ocr" and journal == DEFAULT_JOURNAL else directory / journal
 
 
 def issue_metadata(row, journal):
