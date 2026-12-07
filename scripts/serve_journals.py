@@ -13,7 +13,7 @@ from search_journals import journal_options, search
 
 WEB = DATA.parent / "web"
 ASSETS = {"/": "index.html", "/style.css": "style.css", "/app.js": "app.js",
-          "/pdf-highlights.js": "pdf-highlights.js"}
+          "/pdf-highlights.js": "pdf-highlights.js", "/favicon.png": "favicon.png"}
 PDF = re.compile(rf"/pdf/(?:(?P<journal>{IDENTIFIER})/)?(?P<issue>{IDENTIFIER})\.pdf")
 BYTE_RANGE = re.compile(r"bytes=([0-9]*)-([0-9]*)")
 
@@ -29,7 +29,10 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path in ASSETS:
             path = WEB / ASSETS[url.path]
-            self.send_bytes(path.read_bytes(), mimetypes.guess_type(path.name)[0] + "; charset=utf-8")
+            content_type = mimetypes.guess_type(path.name)[0]
+            if path.suffix in {".html", ".css", ".js"}:
+                content_type += "; charset=utf-8"
+            self.send_bytes(path.read_bytes(), content_type)
         elif url.path == "/api/search":
             self.search_results(parse_qs(url.query))
         elif url.path == "/api/journals":
