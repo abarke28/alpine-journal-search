@@ -6,6 +6,8 @@ const query = $("#query");
 const journalFilters = $("#journals");
 const hits = $("#hits");
 const searchStatus = $("#search-status");
+const sortRelevance = $("#sort-relevance");
+const sortDate = $("#sort-date");
 const reader = $("#reader");
 const readerTitle = $("#reader-title");
 const locationLabel = $("#reader-location");
@@ -15,6 +17,7 @@ const paper = $("#paper");
 const readerStatus = $("#reader-status");
 let sheet = $("#pdf-sheet");
 let searchRequest;
+let sort = "relevance";
 let pdfLibrary;
 let loadingTask;
 let documentUrl;
@@ -127,6 +130,21 @@ function renderResults(results, term) {
   hits.replaceChildren(items);
 }
 
+function setSort(next) {
+  if (next === sort) return;
+  sort = next;
+  const byDate = sort !== "relevance";
+  sortRelevance.setAttribute("aria-pressed", String(!byDate));
+  sortDate.setAttribute("aria-pressed", String(byDate));
+  sortDate.textContent = sort === "oldest" ? "Date ↑" : sort === "newest" ? "Date ↓" : "Date";
+  sortDate.setAttribute("aria-label", sort === "oldest" ? "Date, oldest first"
+    : sort === "newest" ? "Date, newest first" : "Date");
+  if (query.value.trim()) form.requestSubmit();
+}
+
+sortRelevance.addEventListener("click", () => setSort("relevance"));
+sortDate.addEventListener("click", () => setSort(sort === "oldest" ? "newest" : "oldest"));
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const term = query.value.trim();
@@ -145,7 +163,7 @@ form.addEventListener("submit", async (event) => {
   searchRequest = request;
   searchStatus.textContent = "Searching…";
   try {
-    const params = new URLSearchParams({ q: term });
+    const params = new URLSearchParams({ q: term, sort });
     for (const id of journals.flatMap((group) => group.split(","))) {
       params.append("journal", id);
     }
@@ -154,7 +172,7 @@ form.addEventListener("submit", async (event) => {
     if (!response.ok) throw new Error(error || "Search failed.");
     if (request.signal.aborted) return;
     renderResults(results, term);
-    searchStatus.textContent = results.length === 50 ? "Showing the top 50 matching pages."
+    searchStatus.textContent = results.length === 50 ? "Showing 50 matching pages."
       : results.length ? `${results.length} matching ${results.length === 1 ? "page" : "pages"}`
       : "No matching pages.";
   } catch (error) {

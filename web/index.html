@@ -26,8 +26,14 @@
   <main>
     <section class="results" aria-labelledby="result-heading">
       <div class="section-heading">
-        <h2 id="result-heading">Search results</h2>
-        <p id="search-status" role="status">Enter a keyword to find journal pages.</p>
+        <div>
+          <h2 id="result-heading">Search results</h2>
+          <p id="search-status" role="status">Enter a keyword to find journal pages.</p>
+        </div>
+        <div class="result-sort" role="group" aria-label="Sort results">
+          <button type="button" id="sort-relevance" aria-pressed="true">Relevance</button>
+          <button type="button" id="sort-date" aria-pressed="false">Date</button>
+        </div>
       </div>
       <ol id="hits"></ol>
     </section>

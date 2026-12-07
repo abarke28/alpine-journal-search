@@ -51,10 +51,11 @@ class Handler(BaseHTTPRequestHandler):
         query = params.get("q", [""])[0]
         issue = params.get("issue", [""])[0] or None
         journal = params.get("journal")
+        sort = params.get("sort", ["relevance"])[0]
         try:
             if len(query) > 300:
                 raise ValueError("Use 300 characters or fewer.")
-            hits = search(query, journal=journal, issue=issue, limit=50)
+            hits = search(query, journal=journal, issue=issue, limit=50, sort=sort)
             for hit in hits:
                 hit["pdf_url"] = f"/pdf/{hit['journal_id']}/{hit['issue']}.pdf"
             self.send_json({"results": hits})

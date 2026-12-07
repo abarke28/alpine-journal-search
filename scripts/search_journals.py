@@ -1,6 +1,8 @@
 """Build and query the alpine journal keyword index."""
 import argparse
+from calendar import month_name
 from contextlib import closing
+from functools import lru_cache
 import json
 from pathlib import Path
 import re
@@ -62,9 +64,34 @@ JOIN journals ON journals.id = issues.journal_id
 WHERE page_search MATCH :query
   {journal_filter}
   AND (:issue IS NULL OR pages.issue_id = :issue)
-ORDER BY rank, pages.id
+ORDER BY {sort_order}
 LIMIT :limit
 """
+
+SORT_ORDERS = {
+    "relevance": "rank, pages.id",
+    "oldest": "issue_date(issues.year_end, issues.id) ASC NULLS LAST, issues.journal_id, issues.id, rank, pages.id",
+    "newest": "issue_date(issues.year_end, issues.id) DESC NULLS LAST, issues.journal_id, issues.id, rank, pages.id",
+}
+MONTHS = {alias: number for number in range(1, 13)
+          for alias in (month_name[number].lower(), month_name[number][:3].lower())}
+MONTHS["sept"] = 9
+
+
+@lru_cache(maxsize=1024)
+def issue_date(year, issue):
+    if year is None:
+        return None
+    # Dated newsletters encode their month and sometimes their day in the ID.
+    parts = issue.split("-")
+    month, day = 0, 0
+    for index, part in enumerate(parts):
+        if part in MONTHS:
+            month, day = MONTHS[part], 0
+            following = parts[index + 1:index + 2]
+            if following and following[0].isdigit() and 1 <= int(following[0]) <= 31:
+                day = int(following[0])
+    return year * 10000 + month * 100 + day
 
 
 def page_rows(path, journal, issue):
@@ -136,7 +163,7 @@ def journal_options(database=DATABASE):
         """)]
 
 
-def search(query, *, journal=None, issue=None, limit=20, database=DATABASE):
+def search(query, *, journal=None, issue=None, limit=20, sort="relevance", database=DATABASE):
     # Quote each term or phrase so punctuation cannot become an FTS operator.
     terms = [part.strip('"') for part in re.findall(r'"[^"]*"|[^\s"]+', query)]
     terms = [part for part in terms if any(character.isalnum() for character in part)]
@@ -144,6 +171,8 @@ def search(query, *, journal=None, issue=None, limit=20, database=DATABASE):
         raise ValueError("Enter at least one keyword")
     if limit < 1:
         raise ValueError("Limit must be positive")
+    if sort not in SORT_ORDERS:
+        raise ValueError("Choose relevance, oldest, or newest.")
     parameters = {"query": " AND ".join(f'"{term}"' for term in terms), "issue": issue, "limit": limit}
     scope = (journal,) if isinstance(journal, str) else journal
     journal_filter = ""
@@ -153,7 +182,10 @@ def search(query, *, journal=None, issue=None, limit=20, database=DATABASE):
         journal_filter = f"AND pages.journal_id IN ({placeholders})"
         parameters.update(journal_parameters)
     with read_index(database) as connection:
-        return [dict(row) for row in connection.execute(SEARCH.format(journal_filter=journal_filter), parameters)]
+        if sort != "relevance":
+            connection.create_function("issue_date", 2, issue_date, deterministic=True)
+        statement = SEARCH.format(journal_filter=journal_filter, sort_order=SORT_ORDERS[sort])
+        return [dict(row) for row in connection.execute(statement, parameters)]
 
 
 def main():
@@ -165,6 +197,7 @@ def main():
     query.add_argument("--journal", help="Restrict results to a journal ID, such as caj or bcmc")
     query.add_argument("--issue", help="Restrict results to an issue ID")
     query.add_argument("--limit", type=int, default=20)
+    query.add_argument("--sort", choices=SORT_ORDERS, default="relevance")
     query.add_argument("--json", action="store_true", help="Print results as JSON")
     args = parser.parse_args()
     try:
@@ -172,7 +205,7 @@ def main():
             issues, pages = build_index()
             print(f"Indexed {pages:,} pages across {issues} issues in {DATABASE.relative_to(DATA.parent)}")
             return
-        results = search(args.query, journal=args.journal, issue=args.issue, limit=args.limit)
+        results = search(args.query, journal=args.journal, issue=args.issue, limit=args.limit, sort=args.sort)
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.exit(1, f"{error}\n")
     if args.json:

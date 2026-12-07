@@ -29,7 +29,10 @@ button:disabled { cursor: default; opacity: .45; }
 :focus-visible { outline: 3px solid #648972; outline-offset: 3px; }
 main { max-width: 96rem; margin: auto; padding: 0 clamp(1rem, 4vw, 4rem) 2rem; display: grid; grid-template-columns: minmax(15rem, 2fr) minmax(0, 3fr); gap: 1.4rem; align-items: start; }
 .results, .reader { min-width: 0; border-top: 1px solid var(--border); }
-.section-heading { padding: .9rem 0; }
+.section-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: .65rem; padding: .9rem 0; }
+.result-sort { display: flex; gap: .3rem; }
+.result-sort button { padding: .3rem .55rem; font-size: .82rem; }
+.result-sort button[aria-pressed="true"] { background: #e8eee5; border-color: #769181; color: var(--accent); }
 h2 { font-size: 1.08rem; }
 .section-heading p, .reader-bar p { font-size: .88rem; }
 ol { margin: 0; padding: 0; list-style: none; }
