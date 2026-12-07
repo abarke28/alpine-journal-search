@@ -44,7 +44,14 @@ mark { color: inherit; background: #f2e5a9; border-radius: .15rem; }
 .zoom { margin-left: auto; display: flex; gap: .35rem; }
 .paper { min-height: 17rem; max-height: 72vh; overflow: auto; padding: .85rem; background: #e8e9e0; }
 .paper p { margin: 1rem; color: var(--muted); }
-canvas { display: block; margin-inline: auto; background: white; box-shadow: 0 1px 5px #232b2633; }
+#pdf-sheet { position: relative; width: max-content; margin-inline: auto; overflow: hidden; box-shadow: 0 1px 5px #232b2633; }
+#pdf-page { display: block; background: white; }
+.pdf-text, .pdf-highlights { position: absolute; inset: 0; overflow: hidden; }
+.pdf-text { line-height: 1; text-size-adjust: none; -webkit-text-size-adjust: none; }
+.pdf-text span, .pdf-text br { position: absolute; color: transparent; white-space: pre; transform-origin: 0 0; }
+.pdf-highlights { pointer-events: none; }
+.pdf-match { position: absolute; background: #ffdc4d77; border-radius: 2px; }
+.hiddenCanvasElement { position: absolute; width: 0; height: 0; visibility: hidden; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 760px) {
   .masthead { padding-top: 1.5rem; }

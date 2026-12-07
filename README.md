@@ -51,6 +51,6 @@ The generated `data/journals.sqlite3` file is ignored by Git. Rebuild it after c
 
 ## Browser reader
 
-The app uses plain HTML, CSS, and JavaScript. Search uses the existing SQLite index. Select a result to open its page in the inline reader, with page navigation and zoom. For two-page spreads, the reader opens on the matching side.
+The app uses plain HTML, CSS, and JavaScript. Search uses the existing SQLite index. Select a result to open its page in the inline reader, with page navigation and zoom. For two-page spreads, the reader opens on the matching side. The reader highlights keywords and quoted phrases when it can locate them in the PDF text layer. OCR-only matches still appear in search results and open at the matching page.
 
 The inline reader loads [PDF.js](https://mozilla.github.io/pdf.js/) from jsDelivr. Journal PDFs are served from `data/raw/`. The **Open PDF** link opens the local file directly and also works if the PDF.js CDN is unavailable.

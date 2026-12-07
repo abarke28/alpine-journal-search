@@ -47,7 +47,11 @@
       </div>
       <div id="paper" class="paper">
         <p id="reader-status" role="status">Select a search result to read its page here.</p>
-        <canvas id="pdf-page" aria-label="Journal PDF page" hidden></canvas>
+        <div id="pdf-sheet" hidden>
+          <canvas id="pdf-page" aria-label="Journal PDF page"></canvas>
+          <div class="pdf-highlights" aria-hidden="true"></div>
+          <div class="pdf-text"></div>
+        </div>
       </div>
     </section>
   </main>

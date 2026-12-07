@@ -10,7 +10,8 @@ from urllib.parse import parse_qs, urlsplit
 from search_journals import DATA, DATABASE, search
 
 WEB = DATA.parent / "web"
-ASSETS = {"/": "index.html", "/style.css": "style.css", "/app.js": "app.js"}
+ASSETS = {"/": "index.html", "/style.css": "style.css", "/app.js": "app.js",
+          "/pdf-highlights.js": "pdf-highlights.js"}
 PDF = re.compile(r"/pdf/([0-9]{4}(?:-[0-9]{2})?)\.pdf")
 BYTE_RANGE = re.compile(r"bytes=([0-9]*)-([0-9]*)")
 

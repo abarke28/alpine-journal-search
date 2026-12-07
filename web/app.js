@@ -1,3 +1,5 @@
+import { highlightMatches } from "./pdf-highlights.js";
+
 const $ = (selector) => document.querySelector(selector);
 const form = $("#search-form");
 const query = $("#query");
@@ -10,12 +12,13 @@ const openPdf = $("#open-pdf");
 const controls = $("#reader-controls");
 const paper = $("#paper");
 const readerStatus = $("#reader-status");
-let canvas = $("#pdf-page");
+let sheet = $("#pdf-sheet");
 let searchRequest;
 let pdfLibrary;
 let loadingTask;
 let documentUrl;
 let activeHit;
+let activeQuery;
 let selectedButton;
 let pdf;
 let pageNumber;
@@ -35,7 +38,7 @@ function loadPdfLibrary() {
   return pdfLibrary;
 }
 
-function resultItem(hit) {
+function resultItem(hit, term) {
   const item = document.createElement("li");
   const button = document.createElement("button");
   button.type = "button";
@@ -58,7 +61,7 @@ function resultItem(hit) {
   }
   button.append(title, snippet);
   item.append(button);
-  button.addEventListener("click", () => openResult(hit, button));
+  button.addEventListener("click", () => openResult(hit, button, term));
   return item;
 }
 
@@ -80,7 +83,7 @@ form.addEventListener("submit", async (event) => {
     const { results, error } = await response.json();
     if (!response.ok) throw new Error(error || "Search failed.");
     if (request.signal.aborted) return;
-    hits.replaceChildren(...results.map(resultItem));
+    hits.replaceChildren(...results.map((hit) => resultItem(hit, term)));
     searchStatus.textContent = results.length === 50 ? "Showing the top 50 matching pages."
       : results.length ? `${results.length} matching ${results.length === 1 ? "page" : "pages"}`
       : "No matching pages.";
@@ -115,7 +118,12 @@ async function renderPage({ focusHit = false, resetScroll = false } = {}) {
     const scale = Math.min(1.75, Math.max(0.1, availableWidth / viewport.width) * (spread ? 2 : 1)) * zoom;
     const view = page.getViewport({ scale });
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    const nextCanvas = canvas.cloneNode();
+    const nextSheet = sheet.cloneNode(true);
+    const nextCanvas = nextSheet.querySelector("canvas");
+    const textLayer = nextSheet.querySelector(".pdf-text");
+    const overlay = nextSheet.querySelector(".pdf-highlights");
+    textLayer.replaceChildren();
+    overlay.replaceChildren();
     nextCanvas.width = Math.ceil(view.width * ratio);
     nextCanvas.height = Math.ceil(view.height * ratio);
     nextCanvas.style.width = `${view.width}px`;
@@ -125,12 +133,28 @@ async function renderPage({ focusHit = false, resetScroll = false } = {}) {
       transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0],
     }).promise;
     if (version !== renderVersion) return;
-    canvas.replaceWith(nextCanvas);
-    canvas = nextCanvas;
-    canvas.hidden = false;
+    sheet.replaceWith(nextSheet);
+    sheet = nextSheet;
+    sheet.hidden = false;
     readerStatus.hidden = true;
     if (resetScroll) paper.scrollTop = 0;
     if (focusHit) paper.scrollLeft = activeHit.page_side === "right" ? paper.scrollWidth : 0;
+    try {
+      const { TextLayer } = await loadPdfLibrary();
+      textLayer.style.setProperty("--total-scale-factor", view.scale * view.userUnit);
+      await new TextLayer({ textContentSource: page.streamTextContent(), container: textLayer, viewport: view }).render();
+      if (version !== renderVersion) return;
+      const firstMatch = highlightMatches(textLayer, overlay, activeQuery, spread || null);
+      if (firstMatch && focusHit && pageNumber === activeHit.pdf_page) {
+        const match = firstMatch.getBoundingClientRect();
+        const readerBounds = paper.getBoundingClientRect();
+        if (match.top < readerBounds.top || match.bottom > readerBounds.bottom) {
+          paper.scrollTop += match.top - readerBounds.top - paper.clientHeight / 3;
+        }
+      }
+    } catch (error) {
+      console.warn("PDF text layer unavailable", error);
+    }
   } catch {
     if (version === renderVersion) showReaderError();
   }
@@ -138,18 +162,19 @@ async function renderPage({ focusHit = false, resetScroll = false } = {}) {
 
 function showReaderError() {
   controls.hidden = true;
-  canvas.hidden = true;
+  sheet.hidden = true;
   readerStatus.hidden = false;
   readerStatus.textContent = "The embedded reader couldn’t load this page. Use Open PDF to read it in a new tab.";
 }
 
-async function openResult(hit, button) {
+async function openResult(hit, button, term) {
   const version = ++readerVersion;
   renderVersion++;
   selectedButton?.setAttribute("aria-pressed", "false");
   selectedButton = button;
   button.setAttribute("aria-pressed", "true");
   activeHit = hit;
+  activeQuery = term;
   pageNumber = hit.pdf_page;
   zoom = 1;
   readerTitle.textContent = `Journal · ${hit.issue}`;
@@ -157,7 +182,7 @@ async function openResult(hit, button) {
   openPdf.href = `${hit.pdf_url}#page=${pageNumber}`;
   openPdf.hidden = false;
   controls.hidden = true;
-  canvas.hidden = true;
+  sheet.hidden = true;
   readerStatus.hidden = false;
   readerStatus.textContent = "Loading journal page…";
   if (window.matchMedia("(max-width: 760px)").matches) {
