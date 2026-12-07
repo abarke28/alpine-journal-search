@@ -1,0 +1,204 @@
+const $ = (selector) => document.querySelector(selector);
+const form = $("#search-form");
+const query = $("#query");
+const hits = $("#hits");
+const searchStatus = $("#search-status");
+const reader = $("#reader");
+const readerTitle = $("#reader-title");
+const locationLabel = $("#reader-location");
+const openPdf = $("#open-pdf");
+const controls = $("#reader-controls");
+const paper = $("#paper");
+const readerStatus = $("#reader-status");
+let canvas = $("#pdf-page");
+let searchRequest;
+let pdfLibrary;
+let loadingTask;
+let documentUrl;
+let activeHit;
+let selectedButton;
+let pdf;
+let pageNumber;
+let zoom = 1;
+let renderVersion = 0;
+let readerVersion = 0;
+
+function loadPdfLibrary() {
+  const base = "https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.149";
+  pdfLibrary ??= import(`${base}/build/pdf.min.mjs`).then((library) => {
+    library.GlobalWorkerOptions.workerSrc = `${base}/build/pdf.worker.min.mjs`;
+    return library;
+  }).catch((error) => {
+    pdfLibrary = undefined;
+    throw error;
+  });
+  return pdfLibrary;
+}
+
+function resultItem(hit) {
+  const item = document.createElement("li");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "hit";
+  button.setAttribute("aria-pressed", "false");
+  const title = document.createElement("span");
+  title.className = "hit-title";
+  const page = hit.journal_page ? `Page ${hit.journal_page}` : `PDF page ${hit.pdf_page}`;
+  title.textContent = `${hit.issue} · ${page}${hit.page_side ? ` · ${hit.page_side} side` : ""}`;
+  const snippet = document.createElement("span");
+  snippet.className = "hit-snippet";
+  for (const part of hit.snippet.replace(/\s+/g, " ").split(/(\[[^\]]+\])/)) {
+    if (part.startsWith("[") && part.endsWith("]")) {
+      const highlight = document.createElement("mark");
+      highlight.textContent = part.slice(1, -1);
+      snippet.append(highlight);
+    } else {
+      snippet.append(part);
+    }
+  }
+  button.append(title, snippet);
+  item.append(button);
+  button.addEventListener("click", () => openResult(hit, button));
+  return item;
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const term = query.value.trim();
+  if (!term) {
+    searchStatus.textContent = "Enter a keyword or phrase.";
+    return;
+  }
+  searchRequest?.abort();
+  const request = new AbortController();
+  searchRequest = request;
+  searchStatus.textContent = "Searching…";
+  hits.replaceChildren();
+  try {
+    const params = new URLSearchParams({ q: term, issue: $("#issue").value.trim() });
+    const response = await fetch(`/api/search?${params}`, { signal: request.signal });
+    const { results, error } = await response.json();
+    if (!response.ok) throw new Error(error || "Search failed.");
+    if (request.signal.aborted) return;
+    hits.replaceChildren(...results.map(resultItem));
+    searchStatus.textContent = results.length === 50 ? "Showing the top 50 matching pages."
+      : results.length ? `${results.length} matching ${results.length === 1 ? "page" : "pages"}`
+      : "No matching pages.";
+  } catch (error) {
+    if (!request.signal.aborted) searchStatus.textContent = error.message;
+  }
+});
+
+function updateControls() {
+  $("#page-counter").textContent = `PDF page ${pageNumber} of ${pdf.numPages}`;
+  $("#previous").disabled = pageNumber === 1;
+  $("#next").disabled = pageNumber === pdf.numPages;
+  $("#zoom-out").disabled = zoom <= 0.75;
+  $("#zoom-in").disabled = zoom >= 3;
+  const atHit = pageNumber === activeHit.pdf_page;
+  const label = atHit && activeHit.journal_page;
+  const inferred = activeHit.journal_page_source === "inferred" ? " (inferred)" : "";
+  const side = atHit && activeHit.page_side;
+  locationLabel.textContent = label ? `Journal page ${label}${inferred}${side ? ` · ${side} side` : ""}` : "";
+  openPdf.href = `${activeHit.pdf_url}#page=${pageNumber}`;
+}
+
+async function renderPage({ focusHit = false, resetScroll = false } = {}) {
+  const version = ++renderVersion;
+  updateControls();
+  try {
+    const page = await pdf.getPage(pageNumber);
+    if (version !== renderVersion) return;
+    const viewport = page.getViewport({ scale: 1 });
+    const availableWidth = paper.clientWidth - 30;
+    const spread = pageNumber === activeHit.pdf_page && activeHit.page_side;
+    const scale = Math.min(1.75, Math.max(0.1, availableWidth / viewport.width) * (spread ? 2 : 1)) * zoom;
+    const view = page.getViewport({ scale });
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const nextCanvas = canvas.cloneNode();
+    nextCanvas.width = Math.ceil(view.width * ratio);
+    nextCanvas.height = Math.ceil(view.height * ratio);
+    nextCanvas.style.width = `${view.width}px`;
+    nextCanvas.style.height = `${view.height}px`;
+    await page.render({
+      canvas: nextCanvas, viewport: view,
+      transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0],
+    }).promise;
+    if (version !== renderVersion) return;
+    canvas.replaceWith(nextCanvas);
+    canvas = nextCanvas;
+    canvas.hidden = false;
+    readerStatus.hidden = true;
+    if (resetScroll) paper.scrollTop = 0;
+    if (focusHit) paper.scrollLeft = activeHit.page_side === "right" ? paper.scrollWidth : 0;
+  } catch {
+    if (version === renderVersion) showReaderError();
+  }
+}
+
+function showReaderError() {
+  controls.hidden = true;
+  canvas.hidden = true;
+  readerStatus.hidden = false;
+  readerStatus.textContent = "The embedded reader couldn’t load this page. Use Open PDF to read it in a new tab.";
+}
+
+async function openResult(hit, button) {
+  const version = ++readerVersion;
+  renderVersion++;
+  selectedButton?.setAttribute("aria-pressed", "false");
+  selectedButton = button;
+  button.setAttribute("aria-pressed", "true");
+  activeHit = hit;
+  pageNumber = hit.pdf_page;
+  zoom = 1;
+  readerTitle.textContent = `Journal · ${hit.issue}`;
+  locationLabel.textContent = "";
+  openPdf.href = `${hit.pdf_url}#page=${pageNumber}`;
+  openPdf.hidden = false;
+  controls.hidden = true;
+  canvas.hidden = true;
+  readerStatus.hidden = false;
+  readerStatus.textContent = "Loading journal page…";
+  if (window.matchMedia("(max-width: 760px)").matches) {
+    readerTitle.focus({ preventScroll: true });
+    reader.scrollIntoView({ block: "start" });
+  }
+  try {
+    const library = await loadPdfLibrary();
+    if (version !== readerVersion) return;
+    if (documentUrl !== hit.pdf_url || !loadingTask) {
+      loadingTask?.destroy().catch(() => {});
+      documentUrl = hit.pdf_url;
+      loadingTask = library.getDocument({ url: documentUrl, disableStream: true, disableAutoFetch: true });
+    }
+    const loaded = await loadingTask.promise;
+    if (version !== readerVersion) return;
+    pdf = loaded;
+    controls.hidden = false;
+    await renderPage({ focusHit: true, resetScroll: true });
+  } catch {
+    if (version === readerVersion) {
+      loadingTask?.destroy().catch(() => {});
+      loadingTask = undefined;
+      showReaderError();
+    }
+  }
+}
+
+function turnPage(delta) {
+  const target = pageNumber + delta;
+  if (target < 1 || target > pdf.numPages) return;
+  pageNumber = target;
+  renderPage({ focusHit: true, resetScroll: true });
+}
+
+function changeZoom(factor) {
+  zoom = Math.max(0.75, Math.min(3, zoom * factor));
+  renderPage();
+}
+
+$("#previous").addEventListener("click", () => turnPage(-1));
+$("#next").addEventListener("click", () => turnPage(1));
+$("#zoom-out").addEventListener("click", () => changeZoom(1 / 1.25));
+$("#zoom-in").addEventListener("click", () => changeZoom(1.25));

@@ -1,17 +1,33 @@
-# Canadian Alpine Journal corpus
+# Canadian Alpine Journal Search
+
+Search the Canadian Alpine Journal and open matching pages in the browser.
+
+## Quickstart
+
+Use macOS and Python 3 with SQLite FTS5 support. The first run downloads about 1.4 GB of PDFs and takes several minutes to extract and index. Replace `REPO_URL` with the Git clone URL.
+
+```sh
+git clone REPO_URL alpine-journal-search
+cd alpine-journal-search
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# Download the PDFs, extract page text, and build the search index.
+python scripts/download_journals.py
+python scripts/process_journals.py
+python scripts/search_journals.py build
+
+python scripts/serve_journals.py
+```
+
+Open <http://127.0.0.1:8000>. On later runs, activate the virtual environment and start the server. If port 8000 is in use, run `python scripts/serve_journals.py --port 8765` and open <http://127.0.0.1:8765>.
+
+## Corpus
 
 The source manifest lists 112 PDFs covering 1907–2024, including combined issues. PDFs are stored in `data/raw/`, and each issue has one UTF-8 JSON Lines file in `data/ocr/`. Both directories are local and ignored by Git.
 
-## Rebuild on macOS
-
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python scripts/download_journals.py
-.venv/bin/python scripts/process_journals.py
-```
-
-Pass issue IDs to the processor to rebuild specific issues, for example `python scripts/process_journals.py 1907 1914-15`. It extracts embedded text and uses macOS Vision OCR on pages without a text layer.
+The processor extracts embedded text and uses macOS Vision OCR on pages without a text layer. Pass issue IDs to reprocess specific issues, for example `python scripts/process_journals.py 1907 1914-15`.
 
 ## Page references
 
@@ -32,3 +48,9 @@ python3 scripts/search_journals.py search 'Robson glacier' --json
 Separate keywords must all match. Use double quotes inside the query for a phrase. Results are ranked by BM25 and include a snippet and a PDF link. Add `--json` for structured results.
 
 The generated `data/journals.sqlite3` file is ignored by Git. Rebuild it after changing the OCR files or source manifest. The `issues` and `pages` tables hold the metadata and text, and `page_search` indexes the text. The issue ID, PDF page number, and spread side together form a durable page key across rebuilds.
+
+## Browser reader
+
+The app uses plain HTML, CSS, and JavaScript. Search uses the existing SQLite index. Select a result to open its page in the inline reader, with page navigation and zoom. For two-page spreads, the reader opens on the matching side.
+
+The inline reader loads [PDF.js](https://mozilla.github.io/pdf.js/) from jsDelivr. Journal PDFs are served from `data/raw/`. The **Open PDF** link opens the local file directly and also works if the PDF.js CDN is unavailable.

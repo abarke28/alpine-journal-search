@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Canadian Alpine Journal Search</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <h1>Canadian Alpine Journal</h1>
+    <p>Browse the archive by keyword or phrase.</p>
+    <form id="search-form" role="search">
+      <label for="query" class="sr-only">Search journals</label>
+      <input id="query" name="q" type="search" placeholder='Mountain, route, or "exact phrase"' required maxlength="300">
+      <label for="issue" class="sr-only">Filter by issue</label>
+      <input id="issue" name="issue" type="text" placeholder="Issue (optional)" maxlength="7" pattern="[0-9]{4}(-[0-9]{2})?">
+      <button class="primary" type="submit">Search</button>
+    </form>
+  </header>
+  <main>
+    <section class="results" aria-labelledby="result-heading">
+      <div class="section-heading">
+        <h2 id="result-heading">Search results</h2>
+        <p id="search-status" role="status">Enter a keyword to find journal pages.</p>
+      </div>
+      <ol id="hits"></ol>
+    </section>
+    <section class="reader" id="reader" aria-labelledby="reader-title">
+      <header class="reader-bar">
+        <div>
+          <h2 id="reader-title" tabindex="-1">PDF reader</h2>
+          <p id="reader-location"></p>
+        </div>
+        <a id="open-pdf" target="_blank" rel="noopener" hidden>Open PDF ↗</a>
+      </header>
+      <div id="reader-controls" class="reader-controls" hidden>
+        <button id="previous" type="button" aria-label="Previous PDF page">←</button>
+        <span id="page-counter"></span>
+        <button id="next" type="button" aria-label="Next PDF page">→</button>
+        <div class="zoom">
+          <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+          <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+        </div>
+      </div>
+      <div id="paper" class="paper">
+        <p id="reader-status" role="status">Select a search result to read its page here.</p>
+        <canvas id="pdf-page" aria-label="Journal PDF page" hidden></canvas>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
