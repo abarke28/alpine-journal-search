@@ -50,7 +50,7 @@ class Handler(BaseHTTPRequestHandler):
     def search_results(self, params):
         query = params.get("q", [""])[0]
         issue = params.get("issue", [""])[0] or None
-        journal = params.get("journal", [""])[0] or None
+        journal = params.get("journal")
         try:
             if len(query) > 300:
                 raise ValueError("Use 300 characters or fewer.")

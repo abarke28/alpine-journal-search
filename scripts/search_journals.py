@@ -60,7 +60,7 @@ JOIN pages ON pages.id = page_search.rowid
 JOIN issues ON issues.id = pages.issue_id AND issues.journal_id = pages.journal_id
 JOIN journals ON journals.id = issues.journal_id
 WHERE page_search MATCH :query
-  AND (:journal IS NULL OR pages.journal_id = :journal)
+  {journal_filter}
   AND (:issue IS NULL OR pages.issue_id = :issue)
 ORDER BY rank, pages.id
 LIMIT :limit
@@ -144,12 +144,16 @@ def search(query, *, journal=None, issue=None, limit=20, database=DATABASE):
         raise ValueError("Enter at least one keyword")
     if limit < 1:
         raise ValueError("Limit must be positive")
-    parameters = {
-        "query": " AND ".join(f'"{term}"' for term in terms),
-        "journal": journal, "issue": issue, "limit": limit,
-    }
+    parameters = {"query": " AND ".join(f'"{term}"' for term in terms), "issue": issue, "limit": limit}
+    scope = (journal,) if isinstance(journal, str) else journal
+    journal_filter = ""
+    if scope:
+        journal_parameters = {f"journal_{index}": value for index, value in enumerate(scope)}
+        placeholders = ", ".join(f":{name}" for name in journal_parameters)
+        journal_filter = f"AND pages.journal_id IN ({placeholders})"
+        parameters.update(journal_parameters)
     with read_index(database) as connection:
-        return [dict(row) for row in connection.execute(SEARCH, parameters)]
+        return [dict(row) for row in connection.execute(SEARCH.format(journal_filter=journal_filter), parameters)]
 
 
 def main():

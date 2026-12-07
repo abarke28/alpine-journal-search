@@ -85,7 +85,7 @@ python scripts/search_journals.py build
 python scripts/search_journals.py search 'glacier' --journal bcmc
 ```
 
-The browser can search all journals or filter to one collection. [`data/journals.tsv`](data/journals.tsv) lists the collections. Every collection uses a manifest at `data/sources/<journal-id>.tsv`. To add another collection, register its ID and name and create its manifest.
+Use the checkboxes below the browser search field to choose journals. BCMC includes both The B.C. Mountaineer and the newsletter archive. [`data/journals.tsv`](data/journals.tsv) lists the collections. Every collection uses a manifest at `data/sources/<journal-id>.tsv`. To add another collection, register its ID and name and create its manifest.
 
 ## Browser reader
 

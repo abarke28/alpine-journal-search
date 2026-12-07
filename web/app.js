@@ -3,7 +3,7 @@ import { highlightMatches } from "./pdf-highlights.js";
 const $ = (selector) => document.querySelector(selector);
 const form = $("#search-form");
 const query = $("#query");
-const journal = $("#journal");
+const journalFilters = $("#journals");
 const hits = $("#hits");
 const searchStatus = $("#search-status");
 const reader = $("#reader");
@@ -32,10 +32,34 @@ async function loadJournals() {
     const response = await fetch("/api/journals");
     if (!response.ok) throw new Error("Journal list unavailable.");
     const { journals } = await response.json();
+    const groups = new Map();
     for (const entry of journals) {
-      const label = entry.issue_count ? entry.name : `${entry.name} (no issues yet)`;
-      journal.add(new Option(label, entry.id));
+      const id = entry.id === "bcmc-newsletter" ? "bcmc" : entry.id;
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(entry.id);
     }
+    const publications = new Map([
+      ["caj", { shortName: "CAJ", club: "Alpine Club of Canada" }],
+      ["bcmc", { shortName: "BCMC", club: "British Columbia Mountaineering Club" }],
+      ["voc", { shortName: "VOC", club: "University of British Columbia Varsity Outdoor Club" }],
+    ]);
+    const order = [...publications.keys(), ...groups.keys()];
+    for (const id of new Set(order)) {
+      if (!groups.has(id)) continue;
+      const name = journals.find((entry) => entry.id === id)?.name ?? id;
+      const publication = publications.get(id);
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.name = "journal";
+      checkbox.value = groups.get(id).join(",");
+      checkbox.defaultChecked = true;
+      label.title = publication?.club ?? name;
+      checkbox.setAttribute("aria-label", publication ? `${publication.shortName} — ${publication.club}` : name);
+      label.append(checkbox, publication?.shortName ?? name);
+      journalFilters.append(label);
+    }
+    journalFilters.hidden = groups.size === 0;
   } catch {
     searchStatus.textContent = "Journal filters are unavailable. You can still search all journals.";
   }
@@ -90,12 +114,20 @@ form.addEventListener("submit", async (event) => {
     return;
   }
   searchRequest?.abort();
+  hits.replaceChildren();
+  const journals = new FormData(form).getAll("journal");
+  if (!journalFilters.hidden && !journals.length) {
+    searchStatus.textContent = "Select at least one journal.";
+    return;
+  }
   const request = new AbortController();
   searchRequest = request;
   searchStatus.textContent = "Searching…";
-  hits.replaceChildren();
   try {
-    const params = new URLSearchParams({ q: term, journal: journal.value, issue: $("#issue").value.trim() });
+    const params = new URLSearchParams({ q: term });
+    for (const id of journals.flatMap((group) => group.split(","))) {
+      params.append("journal", id);
+    }
     const response = await fetch(`/api/search?${params}`, { signal: request.signal });
     const { results, error } = await response.json();
     if (!response.ok) throw new Error(error || "Search failed.");

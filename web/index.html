@@ -14,14 +14,13 @@
     <p>Search mountaineering journals by keyword or phrase.</p>
     <form id="search-form" role="search">
       <label for="query" class="sr-only">Search journals</label>
-      <input id="query" name="q" type="search" placeholder='Mountain, route, or "exact phrase"' required maxlength="300">
-      <label for="journal" class="sr-only">Filter by journal</label>
-      <select id="journal" name="journal">
-        <option value="">All journals</option>
-      </select>
-      <label for="issue" class="sr-only">Filter by issue</label>
-      <input id="issue" name="issue" type="text" placeholder="Issue (optional)">
-      <button class="primary" type="submit">Search</button>
+      <div class="search-row">
+        <input id="query" name="q" type="search" placeholder='Mountain, route, or "exact phrase"' required maxlength="300">
+        <button class="primary" type="submit">Search</button>
+      </div>
+      <fieldset id="journals" hidden>
+        <legend class="sr-only">Journals to search</legend>
+      </fieldset>
     </form>
   </header>
   <main>
