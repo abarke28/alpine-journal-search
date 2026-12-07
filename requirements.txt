@@ -1,0 +1,2 @@
+PyMuPDF
+pyobjc-framework-Vision; sys_platform == "darwin"

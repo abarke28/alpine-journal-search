@@ -1,0 +1,5 @@
+/data/raw/
+/data/ocr/
+
+/.venv/
+__pycache__/
