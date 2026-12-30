@@ -1,0 +1,17 @@
+services:
+  web:
+    image: python:3.13-slim
+    working_dir: /app
+    command: python -B scripts/serve_journals.py --host 0.0.0.0
+    restart: unless-stopped
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./web:/app/web:ro
+      - ./data:/app/data:ro
+    networks:
+      proxy:
+        aliases: [alpine-journal-search]
+networks:
+  proxy:
+    external: true
+    name: local-reverse-proxy
