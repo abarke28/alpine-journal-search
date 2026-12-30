@@ -118,14 +118,15 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     try:
         journal_options()
     except (sqlite3.Error, ValueError):
         parser.error("Run python3 scripts/search_journals.py build first to create the journal index.")
-    with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
-        print(f"Journal search running at http://127.0.0.1:{server.server_port}", flush=True)
+    with ThreadingHTTPServer((args.host, args.port), Handler) as server:
+        print(f"Journal search running at http://{args.host}:{server.server_port}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

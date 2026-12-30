@@ -50,3 +50,11 @@ To check for and import newer public issues, run `python scripts/update_journals
 | Varsity Outdoor Club Journal, volumes 1–60 and 62–68 | [VOC journal archive](https://www.ubc-voc.com/members/vocj) | [VOC](data/sources/voc.tsv) |
 
 VOC asks readers to refrain from distributing its journals. [VOC archive notice](https://www.ubc-voc.com/members/vocj)
+
+## Local Docker proxy
+
+With the index built and the sibling local-reverse-proxy stack running,
+run `docker compose up -d` here and open http://journals.localhost.
+The container serves the existing data read-only. Run updates on the host
+using the instructions above. Restart after Python changes with
+`docker compose restart web`.
